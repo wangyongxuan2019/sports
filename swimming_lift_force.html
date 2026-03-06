@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>游泳划水：升力驱动原理</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --water: #0a2a4a;
+    --water-mid: #0d3d6b;
+    --water-light: #1a5f8a;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --lift: #00ff9f;
+    --drag: #ff3d6e;
+    --velocity: #ffd700;
+    --text: #e8f4fd;
+    --muted: #7ab3cc;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--water);
+    color: var(--text);
+    font-family: 'Noto Serif SC', serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .page {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  header h1 {
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(0,212,255,0.4);
+    margin-bottom: 8px;
+  }
+
+  header p {
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+  }
+
+  .section-title {
+    font-size: 1.1rem;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.08em;
+    margin-bottom: 16px;
+    border-left: 3px solid var(--accent);
+    padding-left: 12px;
+  }
+
+  /* ---- AIRFOIL ANALOGY ---- */
+  .card {
+    background: rgba(13,61,107,0.6);
+    border: 1px solid rgba(0,212,255,0.15);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 28px;
+    backdrop-filter: blur(4px);
+  }
+
+  svg text { font-family: 'Noto Serif SC', serif; }
+
+  .diagram-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 28px;
+  }
+
+  @media(max-width: 640px) {
+    .diagram-row { grid-template-columns: 1fr; }
+  }
+
+  .diagram-card {
+    background: rgba(10,42,74,0.8);
+    border: 1px solid rgba(0,212,255,0.12);
+    border-radius: 12px;
+    padding: 20px 16px 12px;
+  }
+
+  .diagram-card h3 {
+    font-size: 0.88rem;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 12px;
+    text-align: center;
+    letter-spacing: 0.06em;
+  }
+
+  /* ---- EXPLANATION GRID ---- */
+  .explain-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .explain-item {
+    background: rgba(10,42,74,0.7);
+    border-radius: 10px;
+    padding: 16px;
+    border-top: 2px solid var(--accent);
+  }
+
+  .explain-item.lift { border-color: var(--lift); }
+  .explain-item.drag { border-color: var(--drag); }
+  .explain-item.vel  { border-color: var(--velocity); }
+  .explain-item.net  { border-color: var(--accent2); }
+
+  .explain-item .label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+    letter-spacing: 0.06em;
+  }
+
+  .explain-item .val {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .explain-item.lift .val { color: var(--lift); }
+  .explain-item.drag .val { color: var(--drag); }
+  .explain-item.vel  .val { color: var(--velocity); }
+  .explain-item.net  .val { color: var(--accent2); }
+
+  .explain-item p { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+
+  /* ---- CONCLUSION ---- */
+  .conclusion {
+    background: linear-gradient(135deg, rgba(0,212,255,0.08), rgba(0,255,159,0.06));
+    border: 1px solid rgba(0,212,255,0.25);
+    border-radius: 12px;
+    padding: 20px 24px;
+    font-size: 0.92rem;
+    line-height: 1.8;
+    color: var(--text);
+  }
+
+  .conclusion strong { color: var(--accent); }
+
+  .wave-divider {
+    text-align: center;
+    color: rgba(0,212,255,0.3);
+    font-size: 1.4rem;
+    letter-spacing: 0.3em;
+    margin: 12px 0;
+  }
+
+  /* animate arrows */
+  @keyframes pulse-lift {
+    0%,100% { opacity:1; }
+    50% { opacity:0.5; }
+  }
+  .arrow-lift { animation: pulse-lift 1.8s ease-in-out infinite; }
+  @keyframes pulse-drag {
+    0%,100% { opacity:1; }
+    50% { opacity:0.4; }
+  }
+  .arrow-drag { animation: pulse-drag 2.2s ease-in-out infinite; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>游泳划水的主要驱动力：升力理论</h1>
+    <p>SWIMMING BIOMECHANICS · LIFT-DOMINATED PROPULSION</p>
+  </header>
+
+  <!-- ① 核心概念 -->
+  <div class="section-title">① 为什么是升力，而不是阻力？</div>
+  <div class="card" style="font-size:0.92rem; line-height:1.9; color:var(--text);">
+    <p>早期认为划水靠的是手掌"向后推水"产生的<strong style="color:var(--drag)">阻力（Drag）</strong>。但 1971 年 Counsilman 通过水下摄影发现，优秀游泳选手的手并不直线向后——手掌的运动轨迹呈 <strong style="color:var(--accent)">S形或弧形</strong>，且攻角（angle of attack）始终维持在使升力最大的角度。这意味着手掌更像一片<strong style="color:var(--lift)">水翼（hydrofoil）</strong>，以升力为主要推进力。</p>
+  </div>
+
+  <!-- ② 翼型对比图 -->
+  <div class="section-title">② 手掌 = 水翼：升力产生原理</div>
+  <div class="diagram-row">
+
+    <!-- 左：机翼截面 -->
+    <div class="diagram-card">
+      <h3>翼型截面 — 伯努利原理</h3>
+      <svg viewBox="0 0 320 180" width="100%" xmlns="http://www.w3.org/2000/svg">
+        <!-- water/air flow lines upper (faster) -->
+        <defs>
+          <marker id="arrowB" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ffd700"/>
+          </marker>
+          <marker id="arrowL" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#00ff9f"/>
+          </marker>
+          <marker id="arrowD" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ff3d6e"/>
+          </marker>
+          <marker id="arrowV" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#00d4ff"/>
+          </marker>
+        </defs>
+
+        <!-- Airfoil shape -->
+        <path d="M 60,90 Q 120,55 220,82 Q 260,90 260,90 Q 220,98 120,115 Q 80,108 60,90 Z"
+              fill="rgba(0,212,255,0.18)" stroke="#00d4ff" stroke-width="1.5"/>
+
+        <!-- upper flow (fast) -->
+        <line x1="10" y1="68" x2="55" y2="68" stroke="#ffd700" stroke-width="1.5" marker-end="url(#arrowB)" opacity="0.8"/>
+        <line x1="10" y1="58" x2="55" y2="58" stroke="#ffd700" stroke-width="1.5" marker-end="url(#arrowB)" opacity="0.6"/>
+        <line x1="260" y1="68" x2="308" y2="62" stroke="#ffd700" stroke-width="1.5" marker-end="url(#arrowB)" opacity="0.8"/>
+        <line x1="260" y1="57" x2="308" y2="52" stroke="#ffd700" stroke-width="1.5" marker-end="url(#arrowB)" opacity="0.6"/>
+
+        <!-- lower flow (slow) -->
+        <line x1="10" y1="108" x2="55" y2="108" stroke="#7ab3cc" stroke-width="1.5" marker-end="url(#arrowB)" opacity="0.7"/>
+        <line x1="10" y1="118" x2="55" y2="118" stroke="#7ab3cc" stroke-width="1.5" marker-end="url(#arrowB)" opacity="0.5"/>
+        <line x1="260" y1="108" x2="308" y2="112" stroke="#7ab3cc" stroke-width="1.5" marker-end="url(#arrowB)" opacity="0.7"/>
+
+        <!-- Low pressure label upper -->
+        <text x="155" y="52" fill="#ffd700" font-size="10" text-anchor="middle">↑ 流速快 · 低压</text>
+
+        <!-- High pressure label lower -->
+        <text x="155" y="135" fill="#7ab3cc" font-size="10" text-anchor="middle">↓ 流速慢 · 高压</text>
+
+        <!-- Lift arrow -->
+        <line x1="155" y1="100" x2="155" y2="42" stroke="#00ff9f" stroke-width="2.5" marker-end="url(#arrowL)" class="arrow-lift"/>
+        <text x="162" y="65" fill="#00ff9f" font-size="11" font-weight="bold">升力 L</text>
+
+        <!-- Drag arrow -->
+        <line x1="200" y1="88" x2="250" y2="88" stroke="#ff3d6e" stroke-width="2" marker-end="url(#arrowD)" class="arrow-drag"/>
+        <text x="252" y="85" fill="#ff3d6e" font-size="10">阻力 D</text>
+
+        <!-- incoming velocity -->
+        <line x1="10" y1="90" x2="52" y2="90" stroke="#00d4ff" stroke-width="2" marker-end="url(#arrowV)"/>
+        <text x="5" y="82" fill="#00d4ff" font-size="10">来流 V</text>
+
+        <!-- angle of attack -->
+        <line x1="60" y1="90" x2="110" y2="90" stroke="rgba(255,255,255,0.2)" stroke-width="1" stroke-dasharray="3,3"/>
+        <path d="M 85,90 A 25,25 0 0,1 78,75" fill="none" stroke="#ff6b35" stroke-width="1"/>
+        <text x="90" y="82" fill="#ff6b35" font-size="9">攻角 α</text>
+      </svg>
+    </div>
+
+    <!-- 右：手掌受力 -->
+    <div class="diagram-card">
+      <h3>手掌受力分析（侧视图）</h3>
+      <svg viewBox="0 0 320 180" width="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="aL2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#00ff9f"/>
+          </marker>
+          <marker id="aD2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ff3d6e"/>
+          </marker>
+          <marker id="aV2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#00d4ff"/>
+          </marker>
+          <marker id="aN2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#ff6b35"/>
+          </marker>
+        </defs>
+
+        <!-- Water background -->
+        <rect x="0" y="0" width="320" height="180" fill="rgba(10,42,74,0.0)"/>
+
+        <!-- Hand shape (tilted palm) -->
+        <g transform="translate(150,95) rotate(-20)">
+          <rect x="-42" y="-12" width="84" height="24" rx="8"
+                fill="rgba(255,180,100,0.35)" stroke="#ffb464" stroke-width="1.5"/>
+          <!-- fingers suggestion -->
+          <rect x="32" y="-20" width="11" height="16" rx="4" fill="rgba(255,180,100,0.3)" stroke="#ffb464" stroke-width="1"/>
+          <rect x="20" y="-22" width="11" height="18" rx="4" fill="rgba(255,180,100,0.3)" stroke="#ffb464" stroke-width="1"/>
+          <rect x="8" y="-23" width="11" height="18" rx="4" fill="rgba(255,180,100,0.3)" stroke="#ffb464" stroke-width="1"/>
+          <rect x="-5" y="-22" width="11" height="18" rx="4" fill="rgba(255,180,100,0.3)" stroke="#ffb464" stroke-width="1"/>
+        </g>
+
+        <!-- Water flow relative to hand -->
+        <line x1="8" y1="85" x2="42" y2="85" stroke="#00d4ff" stroke-width="2" marker-end="url(#aV2)" opacity="0.7"/>
+        <line x1="8" y1="95" x2="42" y2="95" stroke="#00d4ff" stroke-width="2" marker-end="url(#aV2)" opacity="0.5"/>
+        <line x1="8" y1="105" x2="42" y2="105" stroke="#00d4ff" stroke-width="2" marker-end="url(#aV2)" opacity="0.4"/>
+        <text x="5" y="78" fill="#00d4ff" font-size="9">相对来流</text>
+
+        <!-- Lift arrow (perpendicular to flow, pointing forward = thrust) -->
+        <line x1="150" y1="95" x2="150" y2="32" stroke="#00ff9f" stroke-width="3" marker-end="url(#aL2)" class="arrow-lift"/>
+        <text x="156" y="52" fill="#00ff9f" font-size="11" font-weight="bold">升力 L</text>
+
+        <!-- Drag arrow (opposite to motion direction) -->
+        <line x1="150" y1="95" x2="225" y2="118" stroke="#ff3d6e" stroke-width="2" marker-end="url(#aD2)" class="arrow-drag"/>
+        <text x="226" y="130" fill="#ff3d6e" font-size="10">阻力 D</text>
+
+        <!-- Net thrust (forward component of L) -->
+        <line x1="150" y1="95" x2="80" y2="42" stroke="#ff6b35" stroke-width="2.5" stroke-dasharray="5,3" marker-end="url(#aN2)"/>
+        <text x="48" y="38" fill="#ff6b35" font-size="10" font-weight="bold">推进分力</text>
+
+        <!-- Angle label -->
+        <text x="158" y="100" fill="#ffd700" font-size="9">攻角 ≈ 40°</text>
+
+        <!-- label hand -->
+        <text x="175" y="170" fill="#ffb464" font-size="10" text-anchor="middle">手掌（水翼面）</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ③ 力的分解 -->
+  <div class="section-title">③ 升力如何变成推进力？</div>
+  <div class="explain-grid">
+    <div class="explain-item vel">
+      <div class="label">RELATIVE VELOCITY</div>
+      <div class="val">相对来流 V</div>
+      <p>手掌在水中运动，水相对于手掌形成来流。手掌速度越快，升力越大（L ∝ V²）。</p>
+    </div>
+    <div class="explain-item lift">
+      <div class="label">LIFT FORCE</div>
+      <div class="val">升力 L（垂直来流）</div>
+      <p>手掌倾斜成适当攻角（约30–50°），上下表面产生压差，形成垂直于来流的升力。</p>
+    </div>
+    <div class="explain-item drag">
+      <div class="label">DRAG FORCE</div>
+      <div class="val">阻力 D（平行来流）</div>
+      <p>阻力与来流方向平行，对前进有负贡献。优秀选手通过减小阻力/升力比来提高效率。</p>
+    </div>
+    <div class="explain-item net">
+      <div class="label">PROPULSIVE COMPONENT</div>
+      <div class="val">推进分力（升力投影）</div>
+      <p>升力沿游进方向的分量即为有效推进力。S形划水轨迹正是为了保持最优攻角、最大化此分力。</p>
+    </div>
+  </div>
+
+  <!-- ④ S形轨迹图 -->
+  <div class="section-title">④ S形划水轨迹（俯视）</div>
+  <div class="card">
+    <svg viewBox="0 0 700 160" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="aArm" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="#00d4ff"/>
+        </marker>
+        <marker id="aLs" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="#00ff9f"/>
+        </marker>
+      </defs>
+
+      <!-- S-curve path of hand -->
+      <path d="M 30,80 C 80,40 130,40 180,80 C 230,120 280,120 330,80 C 380,40 430,40 480,80 C 530,120 580,120 660,80"
+            fill="none" stroke="rgba(0,212,255,0.3)" stroke-width="2" stroke-dasharray="6,3"/>
+
+      <!-- Phase labels -->
+      <text x="30" y="100" fill="#ffd700" font-size="11" text-anchor="middle">入水</text>
+      <text x="180" y="100" fill="#00d4ff" font-size="11" text-anchor="middle">外划</text>
+      <text x="330" y="60" fill="#00d4ff" font-size="11" text-anchor="middle">内划</text>
+      <text x="480" y="100" fill="#00d4ff" font-size="11" text-anchor="middle">推水</text>
+      <text x="660" y="62" fill="#ff6b35" font-size="11" text-anchor="middle">出水</text>
+
+      <!-- Hand position dots -->
+      <circle cx="30"  cy="80" r="5" fill="#ffd700"/>
+      <circle cx="180" cy="80" r="5" fill="#00d4ff"/>
+      <circle cx="330" cy="80" r="5" fill="#00d4ff"/>
+      <circle cx="480" cy="80" r="5" fill="#00d4ff"/>
+      <circle cx="660" cy="80" r="5" fill="#ff6b35"/>
+
+      <!-- mini lift arrows at each phase -->
+      <line x1="180" y1="78" x2="180" y2="48" stroke="#00ff9f" stroke-width="2" marker-end="url(#aLs)" opacity="0.7"/>
+      <line x1="330" y1="78" x2="330" y2="48" stroke="#00ff9f" stroke-width="2" marker-end="url(#aLs)" opacity="0.7"/>
+      <line x1="480" y1="78" x2="480" y2="48" stroke="#00ff9f" stroke-width="2" marker-end="url(#aLs)" opacity="0.7"/>
+
+      <!-- Direction of swimming -->
+      <line x1="30" y1="140" x2="640" y2="140" stroke="rgba(255,107,53,0.3)" stroke-width="1.5" marker-end="url(#aArm)"/>
+      <text x="335" y="158" fill="#ff6b35" font-size="10" text-anchor="middle">← 游进方向</text>
+
+      <!-- Bernoulli note -->
+      <text x="350" y="18" fill="rgba(0,212,255,0.6)" font-size="10" text-anchor="middle">每次改变划行方向 → 维持最优攻角 → 持续产生升力推进分力</text>
+    </svg>
+  </div>
+
+  <!-- ⑤ 升力公式 -->
+  <div class="section-title">⑤ 升力公式</div>
+  <div class="card" style="text-align:center; padding: 24px 20px;">
+    <div style="font-family:'Space Mono',monospace; font-size:1.25rem; color:var(--lift); letter-spacing:0.08em; margin-bottom:12px;">
+      L = ½ · ρ · V² · A · C<sub style="font-size:0.8em">L</sub>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:20px; font-size:0.83rem; color:var(--muted); font-family:'Space Mono',monospace;">
+      <span><span style="color:var(--accent)">ρ</span> 水的密度</span>
+      <span><span style="color:var(--velocity)">V</span> 手掌相对速度</span>
+      <span><span style="color:var(--accent2)">A</span> 手掌面积</span>
+      <span><span style="color:var(--lift)">C<sub>L</sub></span> 升力系数（受攻角影响）</span>
+    </div>
+  </div>
+
+  <!-- Conclusion -->
+  <div class="section-title">⑥ 核心结论</div>
+  <div class="conclusion">
+    游泳推进力的主要来源是<strong>升力</strong>，而非单纯的阻力。手掌如同水翼，通过<strong>适当的攻角</strong>在两侧产生压差，升力垂直于来流方向，其在游进方向上的分量构成推进力。<br><br>
+    优秀游泳选手的 <strong>S形划水轨迹</strong>，本质上是在不断调整手掌方向，使攻角始终维持在产生最大升力的范围（约 30°–50°），从而最大化每一个阶段的推进效率。<br><br>
+    升力主导并不意味着阻力为零——<strong>升力 ÷ 阻力（L/D比）越大，划水效率越高</strong>，这也是精英运动员训练的核心技术目标之一。
+  </div>
+
+  <div class="wave-divider">～ ～ ～</div>
+  <p style="text-align:center; font-size:0.75rem; color:rgba(122,179,204,0.5); font-family:'Space Mono',monospace; margin-top:8px;">
+    REF: Counsilman (1971) · Berger et al. (1995) · Swimming Biomechanics
+  </p>
+
+</div>
+</body>
+</html>
